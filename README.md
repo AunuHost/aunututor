@@ -13,20 +13,24 @@ AunuTutor is built for SMK students in grades 10–12 (computer networks/TKJ, en
 
 ## Features
 
-Six study modes in one page, usable immediately with no account:
+Nine study modes in one page, usable immediately with no account:
 
-- **Home** — subject tiles (Computer Networks, Linux & OS, Mathematics, English, Programming Basics, Physics), a daily question with instant feedback, and a progress strip (study streak, quizzes completed, average score, mastered cards) computed from real local activity.
-- **Tutor** — chat with subject and level selectors. A **Socratic "hint first"** mode gives graduated hints and only reveals the answer after the student tries; a **step reveal** walks through solutions one step at a time with a "why this step" note. Follow-up chips ("Give me an example", "Quiz me on this", "Explain simpler") keep the session moving.
-- **Quiz** — generated multiple-choice quizzes (topic, level, 5/10/15 questions) with instant feedback and explanations, an optional per-question timer, **adaptive difficulty** within the session, an **"Explain this question"** deep-dive, and a **Review mistakes** round built only from wrong answers.
-- **Flashcards** — decks generated from a topic or from pasted notes; flip to reveal, mark **Know / Don't know**, and unknown cards cycle back until mastered. Decks can be exported as plain text.
-- **Explain** — paste an error message, a code snippet, or a confusing paragraph and get four structured cards: *What it means · Why it happens · How to fix it · Key terms*.
-- **Study Plan** — enter a topic, number of days, and minutes per day to get a day-by-day checklist (learn / practice / review) with one-tap "start today's session" into Tutor or Quiz.
+- **Home** — hero with live previews of the core tools, an "Ask → Practice → Master" explainer, subject tiles (Computer Networks, Linux & OS, Mathematics, English, Programming Basics, Physics), a **stable daily question** (one question per Jakarta calendar day, identical for every visitor, with the answer state preserved across refreshes), XP/level with a weekly-goal ring, review-due count, achievement badges, and a printable cheat-sheet generator.
+- **Tutor** — chat with subject and level selectors. A **Socratic "hint first"** mode gives graduated hints and only reveals the answer after the student tries; a **step reveal** walks through solutions one step at a time with a "why this step" note. Answers can be **read aloud** (browser speech synthesis), follow-up chips suggest concrete next topics, and every session is saved to the Library to resume later.
+- **Quiz** — four question types (**multiple choice, true/false, fill in the blank, matching**) with tolerant fill-in grading, instant feedback and explanations, an optional per-question timer, **adaptive difficulty**, an **"Explain this question"** deep-dive, and **Review mistakes**. **Exam mode** runs 15 mixed questions under one total timer with no feedback until submission, then reports the score per subtopic.
+- **Flashcards** — decks generated from a topic or from pasted notes, studied with **spaced repetition** (Again / Hard / Good / Easy schedule the next review in 10 minutes, 1, 3, or 7 days). Due cards surface on Home, decks export as text, and a deck can be **shared by link** — opening the link imports it into the recipient's Library.
+- **Explain** — paste an error message, a code snippet, or a confusing paragraph and get four structured cards: *What it means · Why it happens · How to fix it · Key terms*. Results can be saved to the Library.
+- **Study Plan** — enter a topic, number of days, and minutes per day to get a day-by-day checklist (learn / practice / review) with one-tap "start today's session", plus an integrated **Pomodoro focus timer** that sticks with you across modes.
 - **Notes → Study Pack** — paste lesson notes and get a summary, key points, key terms, a flashcard deck, and a 5-question mini quiz from that material in one click.
+- **Library** — everything the student produces is kept: finished quizzes (view answers, retake), decks, study plans with checklist progress, saved explanations and cheat sheets, a **mistake notebook** that collects every wrong answer for review (as a quiz or flashcards), and tutor session history. Full-text search across all of it.
+- **Tools** — two offline-capable interactive tools for TKJ students: a **Subnet Calculator** (network, broadcast, host range, wildcard, and a 32-bit network/host visualization) and a **Linux Command Trainer** (10-question sessions from a built-in bank of 40+ essential commands, in English or Indonesian).
 
 Cross-cutting:
 
+- **Gamification, kept neutral** — XP for correct answers, mastered cards, daily questions, plan check-offs, and focus sessions; levels 1–10; a weekly XP goal ring; twelve achievement badges. No confetti cannons — progress is shown as numbers that mean something.
 - **English by default**, with an EN/ID toggle; AI answers follow the toggle, and questions asked in the other language are answered in that language.
-- **Guest-first, optional Google sign-in** — every mode works without an account (progress in `localStorage`); signing in syncs progress, decks, and study plans across devices. Judges and first-time users never hit a login wall.
+- **Guest-first, optional Google sign-in** — every mode works without an account (progress and Library in `localStorage`); signing in syncs everything across devices. Judges and first-time users never hit a login wall.
+- **Installable PWA** — web manifest and a service worker cache the app shell, so AunuTutor installs on a phone and still opens offline (Library and Tools keep working; AI features ask for a connection).
 - Neutral light/dark themes, mobile-first layout, keyboard shortcuts (Enter to send, 1–4 to answer, Space to flip), copy/export of results, and a printable cheat-sheet view.
 
 ## Design references
@@ -44,17 +48,23 @@ The visual language is intentionally neutral: off-white background, near-black t
 ```
 Browser ──HTTPS/JSON──▶ Cloudflare Worker "aunututor"
                           ├─ GET /               single-page app (vanilla HTML/CSS/JS)
-                          ├─ POST /api/tutor     Socratic / step-reveal tutoring
-                          ├─ POST /api/quiz      structured quiz JSON
+                          ├─ GET /privacy, /terms  legal pages (Google consent)
+                          ├─ GET /manifest.webmanifest, /sw.js, /icon-*.png   PWA
+                          ├─ GET /api/daily      one stable question per Jakarta date
+                          ├─ POST /api/tutor     Socratic / step-reveal tutoring + next topics
+                          ├─ POST /api/quiz      mixed-type quiz / exam JSON
                           ├─ POST /api/flashcards deck JSON from topic or notes
                           ├─ POST /api/explain   four-card explanation JSON
                           ├─ POST /api/plan      study plan JSON
-                          └─ POST /api/pack      summary + terms + cards + mini quiz
+                          ├─ POST /api/pack      summary + terms + cards + mini quiz
+                          └─ POST /api/cheatsheet printable cheat sheet JSON
                                    │  Bearer key from Worker secret
                                    ▼
                         AunuCore AI Gateway (OpenAI-compatible)
                           free model first, automatic fallback chain
 ```
+
+- **Stable daily question:** a Durable Object instance per calendar date serializes get-or-create (`blockConcurrencyWhile`), so exactly one question is generated per day — in English, then translated to Indonesian with the same option order — and mirrored to KV as `daily:YYYY-MM-DD`. The client also stores the question and the chosen answer locally, so a refresh can never change the question or lose the answer state. (The first version cached in KV alone; KV's eventual consistency let different edge locations generate different questions — the Durable Object is the fix.)
 
 - **One Cloudflare Worker** serves the page and proxies all AI calls. The gateway API key exists only as a Worker secret; it never reaches the browser or this repository.
 - **Model chain:** the gateway's free model (`mimo-v2-6-flash`) is primary; if its routes are rate-limited, the Worker retries once, then falls back to low-cost models so a demo never dies on a 429.
