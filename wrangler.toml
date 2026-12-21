@@ -1,0 +1,29 @@
+# AunuTutor — example Wrangler configuration.
+# Copy values for your own Cloudflare account; no secrets belong in this file.
+# Set secrets with:
+#   wrangler secret put GATEWAY_API_KEY
+#   wrangler secret put GOOGLE_CLIENT_ID      (optional, enables Google sign-in)
+#   wrangler secret put GOOGLE_CLIENT_SECRET  (optional)
+#   wrangler secret put SESSION_SECRET        (optional)
+
+name = "aunututor"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+
+# KV namespace for per-user sync (progress, flashcard decks, study plans).
+# Create one with: wrangler kv namespace create USERS
+[[kv_namespaces]]
+binding = "USERS"
+id = "<your-kv-namespace-id>"
+
+# Durable Object rate limiter (per-IP and global buckets).
+[[durable_objects.bindings]]
+name = "RATE_LIMITER"
+class_name = "RateLimiter"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RateLimiter"]
+
+# Optional: serve on a custom domain you control.
+# routes = [{ pattern = "tutor.example.com", custom_domain = true }]
